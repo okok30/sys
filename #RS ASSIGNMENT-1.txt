@@ -1,0 +1,397 @@
+#RS ASSIGNMENT-1
+
+
+# ================================================================
+#  CROP-WISE YIELD PREDICTION + DISEASE DETECTION + RECOMMENDATION
+# Dataset: RS-A1_yield.csv
+# ================================================================
+
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestRegressor
+from keras.models import Sequential
+from keras.layers import Conv2D, MaxPooling2D, Flatten, Dense
+import warnings
+warnings.filterwarnings("ignore")
+
+# ---------------------------------------------------------------
+# LOAD DATA
+# ---------------------------------------------------------------
+file_path = "RS-A1_yield.csv"
+df = pd.read_csv(file_path)
+
+print("\n Dataset Loaded Successfully!")
+print("Columns:", df.columns.tolist())
+print(df.head(), "\n")
+
+# Select necessary columns
+df = df[['Area', 'Item', 'Year', 'hg/ha_yield',
+         'average_rain_fall_mm_per_year', 'pesticides_tonnes', 'avg_temp']].dropna()
+
+# ---------------------------------------------------------------
+# CNN MODEL (SIMULATED CROP DISEASE DETECTION)
+# ---------------------------------------------------------------
+X_train_images = np.random.rand(100, 64, 64, 3)
+y_train_images = np.random.randint(2, size=100)
+
+cnn = Sequential([
+    Conv2D(32, (3, 3), activation='relu', input_shape=(64, 64, 3)),
+    MaxPooling2D((2, 2)),
+    Flatten(),
+    Dense(64, activation='relu'),
+    Dense(1, activation='sigmoid')
+])
+
+cnn.compile(optimizer='adam', loss='binary_crossentropy', metrics=['accuracy'])
+cnn.fit(X_train_images, y_train_images, epochs=2, batch_size=10, verbose=1)
+
+# ---------------------------------------------------------------
+# TRAIN RANDOM FOREST MODEL FOR EACH CROP TYPE
+# ---------------------------------------------------------------
+crop_models = {}
+for crop, data in df.groupby('Item'):
+    X = data[['average_rain_fall_mm_per_year', 'pesticides_tonnes', 'avg_temp']]
+    y = data['hg/ha_yield']
+    if len(X) > 3:  # only train if there are enough data points
+        X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+        model = RandomForestRegressor(n_estimators=100, random_state=42)
+        model.fit(X_train, y_train)
+        crop_models[crop] = model
+
+print(f"\n Trained models for {len(crop_models)} crops successfully!")
+
+# ---------------------------------------------------------------
+# RECOMMENDATION FUNCTION
+# ---------------------------------------------------------------
+def recommend(disease_prob, yield_pred, crop_name):
+    if disease_prob >= 0.5:
+        return f" {crop_name}: Disease detected! Apply pesticide immediately."
+    elif yield_pred < 0.5 * np.median(df['hg/ha_yield']):
+        return f" {crop_name}: Low yield predicted. Improve irrigation and soil nutrients."
+    else:
+        return f" {crop_name}: Crop is healthy and yield is optimal."
+
+# ---------------------------------------------------------------
+# MENU-DRIVEN INTERFACE
+# ---------------------------------------------------------------
+while True:
+    print("\n======  CROP RECOMMENDER MENU ======")
+    print("1. View Sample Data")
+    print("2. Predict Yield for All Crops")
+    print("3. Full Recommendation for All Crops")
+    print("4. Exit")
+    choice = input("Enter choice: ")
+
+    if choice == '1':
+        print(df.head())
+
+    elif choice == '2':
+        print("\n Predicted Yields for Each Crop:")
+        for crop, model in crop_models.items():
+            sample = df[df['Item'] == crop].sample(1)
+            X_sample = sample[['average_rain_fall_mm_per_year', 'pesticides_tonnes', 'avg_temp']]
+            yield_pred = model.predict(X_sample)[0]
+            print(f"{crop:25s} --> {yield_pred:.2f} hg/ha")
+
+    elif choice == '3':
+        print("\n Crop-wise Recommendations:")
+        for crop, model in crop_models.items():
+            sample = df[df['Item'] == crop].sample(1)
+            X_sample = sample[['average_rain_fall_mm_per_year', 'pesticides_tonnes', 'avg_temp']]
+            yield_pred = model.predict(X_sample)[0]
+            disease_prob = cnn.predict(np.random.rand(1, 64, 64, 3))[0][0]
+            print(recommend(disease_prob, yield_pred, crop))
+
+    elif choice == '4':
+        print(" Exiting... Stay sustainable and grow smart!")
+        break
+
+    else:
+        print(" Invalid choice. Try again.")
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# 📚 Detailed Explanation of Crop Yield Prediction System
+
+I'll break down this code into simple sections and explain each concept with examples.
+
+---
+
+## 🎯 **What Does This Code Do?**
+
+This is an **Agricultural Smart System** that:
+1. **Predicts crop yields** (how much crop you'll get)
+2. **Detects crop diseases** (using images)
+3. **Gives recommendations** to farmers
+
+Think of it as a **digital farming assistant**!
+
+---
+
+## 📦 **Section 1: Import Libraries**
+
+```python
+import numpy as np
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestRegressor
+from keras.models import Sequential
+from keras.layers import Conv2D, MaxPooling2D, Flatten, Dense
+```
+
+### What these do:
+- **NumPy**: Works with numbers and arrays (like calculators for big data)
+- **Pandas**: Handles spreadsheet-like data (think Excel in Python)
+- **Sklearn**: Machine learning tools (teaches computer to make predictions)
+- **Keras**: Deep learning library (for image recognition)
+
+---
+
+## 📊 **Section 2: Load the Dataset**
+
+```python
+file_path = "RS-A1_yield.csv"
+df = pd.read_csv(file_path)
+```
+
+### What happens:
+The code reads a CSV file (like an Excel sheet) containing:
+- **Area**: Where crop is grown (e.g., India, USA)
+- **Item**: Crop name (e.g., Rice, Wheat, Corn)
+- **Year**: When it was grown
+- **hg/ha_yield**: Crop production (hectograms per hectare)
+- **average_rain_fall_mm_per_year**: Annual rainfall
+- **pesticides_tonnes**: Amount of pesticides used
+- **avg_temp**: Average temperature
+
+### Example data might look like:
+| Area  | Item  | Year | hg/ha_yield | rainfall | pesticides | temp |
+|-------|-------|------|-------------|----------|------------|------|
+| India | Rice  | 2020 | 35000       | 1200     | 50         | 28   |
+| USA   | Wheat | 2020 | 28000       | 800      | 40         | 22   |
+
+---
+
+## 🖼️ **Section 3: CNN Model for Disease Detection**
+
+```python
+X_train_images = np.random.rand(100, 64, 64, 3)
+y_train_images = np.random.randint(2, size=100)
+```
+
+### **Concept: Convolutional Neural Network (CNN)**
+
+**What is CNN?**
+- A type of AI that can "see" and recognize patterns in images
+- Used in face recognition, self-driving cars, and here for **detecting crop diseases**
+
+### How it works (simplified):
+
+**Step 1: Input Image**
+- Images are 64×64 pixels with 3 colors (RGB: Red, Green, Blue)
+- Like taking a photo of a plant leaf
+
+**Step 2: CNN Layers**
+```python
+Conv2D(32, (3, 3), activation='relu')  # Detects patterns (edges, spots)
+MaxPooling2D((2, 2))                    # Reduces image size
+Flatten()                                # Converts to numbers
+Dense(64, activation='relu')            # Learns features
+Dense(1, activation='sigmoid')          # Final decision: Healthy(0) or Diseased(1)
+```
+
+### Real-world example:
+```
+Leaf Image → CNN → "This leaf has brown spots" → Disease Detected (80% probability)
+```
+
+**Note**: In this code, it uses **random fake images** for demonstration. In real use, you'd use actual crop photos.
+
+---
+
+## 🌾 **Section 4: Random Forest Model for Yield Prediction**
+
+```python
+crop_models = {}
+for crop, data in df.groupby('Item'):
+    X = data[['average_rain_fall_mm_per_year', 'pesticides_tonnes', 'avg_temp']]
+    y = data['hg/ha_yield']
+```
+
+### **Concept: Random Forest Regressor**
+
+**What is Random Forest?**
+- Imagine asking 100 farming experts to predict crop yield
+- Each expert looks at different factors
+- Final prediction = **average of all experts' opinions**
+
+### How it works:
+
+**Input Features (X):**
+- Rainfall amount
+- Pesticide usage
+- Average temperature
+
+**Output (y):**
+- Crop yield (how much you'll harvest)
+
+### Example:
+```
+Input:
+- Rainfall: 1000mm
+- Pesticides: 45 tonnes
+- Temperature: 25°C
+
+Random Forest → Predicts: 32,000 hg/ha yield for Rice
+```
+
+### Why separate models for each crop?
+Different crops need different conditions:
+- **Rice** needs lots of water
+- **Wheat** needs moderate water
+- Each crop gets its own trained model
+
+---
+
+## 💡 **Section 5: Recommendation System**
+
+```python
+def recommend(disease_prob, yield_pred, crop_name):
+    if disease_prob >= 0.5:
+        return f"Disease detected! Apply pesticide immediately."
+    elif yield_pred < 0.5 * np.median(df['hg/ha_yield']):
+        return f"Low yield predicted. Improve irrigation and soil nutrients."
+    else:
+        return f"Crop is healthy and yield is optimal."
+```
+
+### Decision Logic:
+
+**Case 1: Disease Detected (probability ≥ 50%)**
+```
+→ "Rice: Disease detected! Apply pesticide immediately."
+```
+
+**Case 2: Low Yield Expected (below 50% of median yield)**
+```
+→ "Wheat: Low yield predicted. Improve irrigation and soil nutrients."
+```
+
+**Case 3: Everything Good**
+```
+→ "Corn: Crop is healthy and yield is optimal."
+```
+
+---
+
+## 🎮 **Section 6: Menu-Driven Interface**
+
+```python
+print("1. View Sample Data")
+print("2. Predict Yield for All Crops")
+print("3. Full Recommendation for All Crops")
+print("4. Exit")
+```
+
+### **Option 1: View Sample Data**
+Shows first few rows of the dataset
+
+### **Option 2: Predict Yield for All Crops**
+```
+Output example:
+Rice          --> 35,240.50 hg/ha
+Wheat         --> 28,150.30 hg/ha
+Corn          --> 42,000.75 hg/ha
+```
+
+### **Option 3: Full Recommendation**
+```
+Output example:
+✓ Rice: Crop is healthy and yield is optimal.
+⚠ Wheat: Low yield predicted. Improve irrigation and soil nutrients.
+⚠ Corn: Disease detected! Apply pesticide immediately.
+```
+
+---
+
+## 🧠 **Key Machine Learning Concepts Used**
+
+### 1. **Supervised Learning**
+- Computer learns from examples with answers
+- Like teaching a child: "This is a cat" (show picture + label)
+
+### 2. **Train-Test Split**
+```python
+train_test_split(X, y, test_size=0.2)
+```
+- Use 80% data to teach the model
+- Use 20% data to test if it learned correctly
+
+### 3. **Feature Engineering**
+- Selecting important factors: rainfall, temperature, pesticides
+- Like choosing ingredients for a recipe
+
+### 4. **Model Training**
+```python
+model.fit(X_train, y_train)
+```
+- Teaching the model patterns: "When rainfall is high + temp is 25°C → yield increases"
+
+### 5. **Prediction**
+```python
+model.predict(X_sample)
+```
+- Using learned patterns to predict new data
+
+---
+
+## 🌟 **Real-World Application Example**
+
+**Farmer John grows Rice:**
+
+1. **He enters conditions:**
+   - Rainfall: 1200mm
+   - Pesticides: 50 tonnes
+   - Temperature: 28°C
+
+2. **System processes:**
+   - Random Forest predicts: 36,000 hg/ha yield
+   - CNN analyzes leaf image: 20% disease probability
+
+3. **Recommendation:**
+   - "Your rice crop is healthy! Expected yield: 36,000 hg/ha"
+   - "Continue current practices for optimal harvest"
+
+---
+
+## ⚠️ **Limitations in This Code**
+
+1. **CNN uses fake random images** - not real crop photos
+2. **Small dataset** - needs more data for better accuracy
+3. **Simple features** - real farming involves soil pH, humidity, etc.
+
+---
+
+## 🎓 **Summary**
+
+This code combines:
+- **Data Science** (handling farm data)
+- **Machine Learning** (predicting yields)
+- **Deep Learning** (detecting diseases from images)
+- **Decision Systems** (giving actionable advice)
+
+**End Goal**: Help farmers make better decisions to maximize crop production and minimize losses! 🌾
